@@ -1,0 +1,70 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SaaS Log Analyzer & Incident Triage</title>
+  <style>
+    body { font-family: Segoe UI, sans-serif; background: #0f172a; color: #e2e8f0; max-width: 960px; margin: 30px auto; padding: 0 16px; }
+    h1 { color: #38bdf8; margin-bottom: 4px; }
+    textarea { width: 100%; height: 160px; background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 10px; font-family: Consolas, monospace; }
+    button { background: #0284c7; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; margin: 10px 8px 16px 0; font-weight: 600; }
+    button.secondary { background: #334155; }
+    .cards { display: flex; gap: 12px; margin-bottom: 16px; }
+    .card { flex: 1; background: #1e293b; padding: 14px; border-radius: 8px; border: 1px solid #334155; }
+    .card span { font-size: 24px; font-weight: bold; color: #38bdf8; display: block; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #334155; font-size: 13px; }
+    .CRITICAL { color: #f87171; font-weight: bold; }
+    .HIGH { color: #fbbf24; font-weight: bold; }
+    pre { background: #020617; padding: 12px; border-radius: 6px; white-space: pre-wrap; border: 1px solid #334155; }
+  </style>
+</head>
+<body>
+  <h1>SaaS Log Analyzer & Incident Triage Tool</h1>
+  <p>Paste IIS W3C, Windows Event, SQL, or SMTP logs below to detect failures and generate an RCA report.</p>
+  <textarea id="logs" placeholder="Paste logs here..."></textarea>
+  <div>
+    <button onclick="analyze()">Analyze Logs</button>
+    <button class="secondary" onclick="loadSample()">Load Sample Incident Logs</button>
+  </div>
+  <div class="cards" id="stats" style="display:none;">
+    <div class="card">Lines Scanned<span id="total">0</span></div>
+    <div class="card">Incidents Flagged<span id="count">0</span></div>
+    <div class="card">Avg IIS Latency<span id="latency">0 ms</span></div>
+  </div>
+  <table id="results" style="display:none;">
+    <thead><tr><th>Severity</th><th>Source</th><th>Signature</th><th>Recommended Action</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <h3 id="rcaTitle" style="display:none;">Generated RCA Summary</h3>
+  <pre id="rca" style="display:none;"></pre>
+
+  <script>
+    async function loadSample() {
+      const res = await fetch('/api/sample');
+      const data = await res.json();
+      document.getElementById('logs').value = data.sampleLogs;
+    }
+    async function analyze() {
+      const logText = document.getElementById('logs').value;
+      const res = await fetch('/api/analyze', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ logText })
+      });
+      const data = await res.json();
+      document.getElementById('stats').style.display = 'flex';
+      document.getElementById('total').textContent = data.totalLines;
+      document.getElementById('count').textContent = data.incidentCount;
+      document.getElementById('latency').textContent = data.avgLatencyMs + ' ms';
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = data.incidents.map(i =>
+        `<tr><td class="${i.severity}">${i.severity}</td><td>${i.source}</td><td>${i.signature}</td><td>${i.recommendation}</td></tr>`
+      ).join('');
+      document.getElementById('results').style.display = 'table';
+      document.getElementById('rcaTitle').style.display = 'block';
+      document.getElementById('rca').style.display = 'block';
+      document.getElementById('rca').textContent = data.rca;
+    }
+  </script>
+</body>
+</html>
